@@ -1,14 +1,11 @@
 <template>
-    <div class="footer">
-        <el-card>
-            Frontend 2023 梁发灿
-        </el-card>
-    </div>
+  <div class="footer">
+    <el-card>古诗文后台管理系统</el-card>
+  </div>
 </template>
+
 <script>
 export default {
-    data() {
-        return {}
-    }
+  name: 'AppFooter',
 }
 </script>

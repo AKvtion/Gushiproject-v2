@@ -1,44 +1,71 @@
-/*
- * @Descripttion: 越努力越幸运
- * @version: 
- * @Author: https://github.com/akvtion && ifauchard@163.com
- * @Date: 2023-01-04 14:10:22
- * @LastEditors: https://github.com/akvtion && ifauchard@163.com
- * @LastEditTime: 2023-04-18 22:07:21
- */
 import axios from 'axios'
-import { getToken } from '@/utils/setToken.js'
-import { Message } from 'element-ui'
+import Message from 'element-ui/lib/message'
+import { getToken } from '@/utils/auth'
 
+const configuredTimeout = Number(import.meta.env.VITE_API_TIMEOUT_MS)
 
 const service = axios.create({
-    baseURL: '/api', // baseURL会自动加在请求地址上
-    //baseURL: 'http://localhost:8081/', // baseURL会自动加在请求地址上
-    timeout: 3000
+  baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
+  timeout: Number.isFinite(configuredTimeout) && configuredTimeout > 0 ? configuredTimeout : 15000,
 })
 
-// 添加请求拦截器
-service.interceptors.request.use((config) => {
-    // 在请求之前做些什么(获取并设置token)
-    config.headers['token'] = getToken('token')
+let unauthorizedHandler = null
+
+export function setUnauthorizedHandler(handler) {
+  unauthorizedHandler = typeof handler === 'function' ? handler : null
+}
+
+function notifyUnauthorized() {
+  if (unauthorizedHandler) unauthorizedHandler()
+  Message.error('登录已过期，请重新登录')
+}
+
+service.interceptors.request.use(
+  (config) => {
+    const token = getToken()
+    if (token) config.headers.token = token
     return config
-}, (error) => {
-    return Promise.reject(error)
-})
+  },
+  (error) => Promise.reject(error)
+)
 
-// 添加响应拦截器
-service.interceptors.response.use((response) => {
-    // 对响应数据做些什么
-    let { code, message } = response.data
-    if(code !== 200) {
-        Message({message: message || '错误', type: 'warning'})
+service.interceptors.response.use(
+  (response) => {
+    const body = response.data
+
+    // 普通 REST 响应（例如第三方接口）不做业务包装解包。
+    if (!body || typeof body !== 'object' || !Object.prototype.hasOwnProperty.call(body, 'code')) {
+      return body
     }
-    if (code == 200) {
-        Message({message: message || '成功', type: 'success'})
+
+    if (Number(body.code) === 200) return body.data
+
+    const error = new Error(body.message || '请求失败')
+    error.code = body.code
+    error.isBusinessError = true
+
+    if (Number(body.code) === 401) {
+      notifyUnauthorized()
+    } else {
+      Message.error(error.message)
     }
-    return response
-}, (error) => {
     return Promise.reject(error)
-})
+  },
+  (error) => {
+    if (axios.isCancel(error)) return Promise.reject(error)
+
+    const status = error.response?.status
+    if (status === 401) {
+      notifyUnauthorized()
+    } else if (error.code === 'ECONNABORTED' || /timeout/i.test(error.message || '')) {
+      Message.error('请求超时，请稍后重试')
+    } else if (!error.response) {
+      Message.error('网络异常，请检查网络连接后重试')
+    } else {
+      Message.error(`请求失败（${status}）`)
+    }
+    return Promise.reject(error)
+  }
+)
 
 export default service

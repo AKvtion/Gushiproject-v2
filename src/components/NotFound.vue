@@ -1,18 +1,16 @@
 <template>
   <div class="notfound">
     <div class="wrapper">
-        <div class="big">页面不见了！</div>
-        <div>首页瞧瞧，点击<router-link to="/">这里</router-link>进入首页.</div>
+      <div class="big">页面不见了！</div>
+      <div>首页瞧瞧，点击<router-link to="/home/poetry">这里</router-link>进入首页。</div>
     </div>
   </div>
 </template>
 
 <script>
 export default {
-  data() {
-    return {};
-  },
-};
+  name: 'NotFound',
+}
 </script>
 
 <style>
@@ -29,6 +27,7 @@ export default {
   right: 2%;
   color: #fff;
   width: 635px;
+  max-width: 100%;
   font-size: 19px;
   line-height: 29px;
   -webkit-font-smoothing: antialiased;
